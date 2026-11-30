@@ -32,7 +32,7 @@ def rmse(y_true, y_pred):
     # e salvarli nella riga $u$ della matrice finale.
 
 def generate_top_n(U, V, R_train_csr, N=10):
-
+# zio pera
     m = U.shape[0]
     top_n_matrix = np.zeros((m, N), dtype=np.int64)
 
