@@ -102,7 +102,52 @@ It only means something if the question comes before the answer.
 So the relevant labels have to be chosen beforehand 
 we choose age, gender and education
 
-CHERRY PICKING
+CHERRY PICKING / Data  dredging
+
 Suppose you look at how all 10 labels are distributed across the clusters and keep only the ones that differ. 
 You'll always find something, even with random clusters: with many labels, some will differ by chance.
 You would then present a coincidence as confirmation. This is called cherry-picking, or data dredging.
+
+The silhoutte score of the clustering is not really good (below 0.25). Is the clustering useful nonetheless?
+
+Yes, it's useful, but as a simplification of a continuous population rather than as the discovery of distinct groups of people. 
+Whether a clustering is useful depends on what it's for, and the homework states the purpose: summarize a customer survey in a few easy concepts that 
+managers can act on.
+
+An analogy: clothing sizes
+
+People's heights don't form natural groups; 
+they vary continuously. A clothing company still divides customers into S, M and L. 
+The boundaries are somewhat arbitrary, and someone at the edge of M could just as well be an L. 
+The division is still very useful, because it turns a continuous variable into a few actionable categories.
+
+Your clustering works the same way. A silhouette of 0.17 says the boundaries aren't sharp, but that doesn't make the profiles meaningless.
+
+Why it's useful
+The profiles are interpretable. Each centroid has a clear description in terms of the PCs:
+"Sensitive & Anxious", "Tech & Thrill-seekers", "Curious & Confident". 
+A manager can understand them without knowing anything about PCA.
+They are confirmed externally. k-Means never saw the demographic labels, yet the clusters align with them:
+Cluster 0 is 93% female and Cluster 1 is 80% male, against 62% and 38% overall;
+Cluster 2 has 38% graduates against 27% overall, and it's slightly older.
+
+If the clusters were arbitrary cuts of random noise, they wouldn't line up with variables they never used. 
+This is the strongest evidence that they capture real differences.
+
+Assignments are reasonably safe. Only 0–4% of people per cluster have a negative silhouette. 
+Almost everyone is closer to their own cluster than to another, even if not by much.
+They are actionable. The profiles suggest different strategies. For example:
+Cluster 1 spends on gadgets and partying, so it's the target for technology and entertainment products;
+Cluster 2 has broad interests and higher education, so it suits cultural, informational and quality-oriented offers;
+Cluster 0 is careful and sensitive, so it may respond better to reassuring, trust-based communication.
+
+Limits to acknowledge
+The structure is weak. People near the boundaries could easily belong to another cluster. The centroid describes the average member, not everyone. 
+Many people in Cluster 0 are not anxious, for instance.
+Much information is lost. The 5 PCs keep only 24.4% of the variance, and the clusters use mostly 2 of them. 
+Discipline (PC4), for example, varies within the clusters but plays no role in the segmentation.
+It partly reproduces gender. A manager could ask: why not segment by gender directly? 
+The answer is that Cluster 2 is gender-neutral and defined by attitudes (confidence, curiosity). 
+That's information gender alone wouldn't give, and it's the real added value of the analysis.
+The sample is specific. These are young people (mostly 19–21) in Slovakia, recruited through a statistics class. 
+The profiles shouldn't be generalized to a different customer base without new data.
