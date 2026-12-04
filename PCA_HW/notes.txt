@@ -84,3 +84,25 @@ bhatia inequality gives the upper bound to the variance given the means
 it is a property of variables with values in [a,b] in our case [1,(3,4,5)]
 https://en.wikipedia.org/wiki/Bhatia%E2%80%93Davis_inequality
 
+
+
+note on the centroids interpretation:
+
+**To compare the centroid coordinates across PCs, we divided each one by the standard deviation of its PC, $\sqrt{\lambda_k}$. The PCs have different spreads ($\sqrt{\lambda_1} \approx 2.54$ vs $\sqrt{\lambda_5} \approx 1.75$), so the same raw value weighs more on a later PC. The scaled values tell how many standard deviations a centroid is from the average person along each PC. This scaling is used only for interpretation: k-Means was run on the original PCA coordinates.**
+
+**All three centroids are close to zero on PC4 and PC5 (|value| ≤ 0.07 standard deviations), so discipline (PC4) and the PC5 profile vary within each cluster but do not distinguish between clusters. The clustering takes place essentially in the PC1–PC2 plane. This is consistent with k-Means, which minimizes squared distances and therefore separates the data mostly along the directions with the largest variance, i.e. the first PCs.**
+
+briefly:
+we used divide the coordinates of the centroids by the std of each PC
+PC4 and PC5 have values close to zero they are irrelevant to the interpretation of the clusters
+
+External eval: do the clusters, built only from the features, also correspond to something the algorithm never saw?
+It only means something if the question comes before the answer.
+
+So the relevant labels have to be chosen beforehand 
+we choose age, gender and education
+
+CHERRY PICKING
+Suppose you look at how all 10 labels are distributed across the clusters and keep only the ones that differ. 
+You'll always find something, even with random clusters: with many labels, some will differ by chance.
+You would then present a coincidence as confirmation. This is called cherry-picking, or data dredging.
