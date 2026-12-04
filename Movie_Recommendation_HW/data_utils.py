@@ -44,16 +44,6 @@ def load_and_remap_ratings(filepath, cols=(0, 1, 2), sep=",", has_header=True):
 
     return user_idx, item_idx, ratings, n_users, n_items, unique_users, unique_items
 
-# Output: tabella o array con gli indici rimappati (u, i, r_{ui}), le dim (m,n)
-# e i dizionari di mappatura inversa che serviranno alla fine per risalire
-# ai titoli dei film in movies.csv
-# user_idx e movie_idx = coordinate dei voti
-# n_users e n_items = dimensioni delle strutture dati
-# unique_users, unique_items = valori "reali" e non id
-
-
-# Funzione 2: Suddivisione Train/Validation/Test (train_val_test_split)
-
 def train_val_test_split(user_idx, item_idx, ratings, val_ratio=0.1, test_ratio=0.1, seed=42):
     """
     Divide le osservazioni (user, item, rating) in training, validation e test set
@@ -94,16 +84,6 @@ def train_val_test_split(user_idx, item_idx, ratings, val_ratio=0.1, test_ratio=
 
     return train_data, val_data, test_data
 
-
-# Input: le interazioni rimappate, le percentuali di split (es. 80% / 10% / 10%) 
-# e un seed fisso per la riproducibilità
-# Cosa deve fare: mescolare casualmente le osservazioni e dividerle nei tre insiemi. 
-# Controlla esplicitamente se alcuni utenti o film del validation/test set 
-# non compaiono mai nel training set (cold-start).
-# Output: i tre array train_data, val_data, test_data
-
-# Funzione 3: Costruzione delle matrici sparse (build_sparse_matrices)
-
 def build_sparse_matrices(train_data, n_users, n_items):
 
     train_u, train_i, train_r = train_data
@@ -111,11 +91,3 @@ def build_sparse_matrices(train_data, n_users, n_items):
     R_csc = R_csr.tocsc()
 
     return R_csr, R_csc
-
-# Input: train_data e le dimensioni (m, n)
-# Cosa deve fare: costruire la matrice dei rating osservati in formato CSR (scipy.sparse.csr_matrix) per accedere velocemente 
-# alle righe (utenti) e convertirla in formato CSC (.tocsc()) per accedere velocemente alle colonne (film).
-# Output: la coppia (R_train_csr, R_train_csc)
-
-
-
