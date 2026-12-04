@@ -4,8 +4,7 @@ Questo è il cuore algoritmico del progetto. Tienilo completamente indipendente 
 così potrai testarlo subito sul toy problem sintetico.
 """
 import numpy as np
-from data_utils import predict_ratings
-from metrics import rmse
+from metrics import rmse, predict_ratings
 import time
 
 # Funzione 1: Inizializzazione (inizialize_factors)
