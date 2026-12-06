@@ -21,20 +21,6 @@ def initialize_factors(n_users, n_items, rank, seed=42):
     V = 0.1 * rng.standard_normal((n_items, rank))
     return U, V
 
-# Funzione 2: Aggiornamento degli utenti (update_users)
-# Input: R_csr, U, V, e lambda
-# Cosa deve fare: iterare su ogni utente u in {0,...,m-1}:
-
-    #invece di fare slicing ripetuto della matrice sparsa dentro il ciclo for, 
-    # accedi direttamente ai tre array interni del formato CSR (R_csr.indptr, R_csr.indices, R_csr.data): 
-    # per l'utente $u$, gli indici dei film votati $\kappa(u)$ e i voti $r_u$ si trovano esattamente nella fetta 
-    # compresa tra indptr[u] e indptr[u+1]
-
-    # Se K(u) è vuoto (utente senza voti nel training), imposta la riga p_u a zero.
-    # Altrimenti estrai la sottomatrice V_{K(u)}, costruisci la matrice simmetrica A_u = V_{K(u)}^T V_{K(u)} + lambda I_f
-    # e il termine noto b_u = V_{K(u)}^T r_u$, e risolvi il sistema lineare A_u p_u = b_u con un risolutore diretto 
-    # (scipy.linalg.solve o np.linalg.solve), senza calcolare l'inversa.
-
 def update_user_factors(R_train_csr, V, reg):
 
     """

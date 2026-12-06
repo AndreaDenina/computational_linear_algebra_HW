@@ -3,8 +3,6 @@ import pandas as pd
 #import scipy.sparse as sp
 from scipy.sparse.linalg import svds
 
-
-# Funzione 4: Baseline basata sulle medie (predict_mean_baselines)
 def predict_mean_baselines(R_csr, eval_users, eval_items, mode="global"):
     """
     This function calculates the global mean mu, the mean of each user bar_r_u$, 

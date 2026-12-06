@@ -1,5 +1,6 @@
 """
-Questo modulo si occupa esclusivamente di preparare i dati in formato numerico efficiente e di calcolare i modelli di confronto semplici.
+This module is exclusively concerned with preparing data in an efficient 
+numerical format and computing simple comparison patterns.
 """
 import numpy as np
 import pandas as pd
