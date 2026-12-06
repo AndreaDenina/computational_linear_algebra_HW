@@ -1,17 +1,21 @@
 """
-Questo è il cuore algoritmico del progetto. Tienilo completamente indipendente da MovieLens 
-(deve accettare solo matrici sparse R_csr, R_csc e iperparametri), 
-così potrai testarlo subito sul toy problem sintetico.
+The algorithmic core of the project (Milestone M3 and M4). 
+It implements the regularized Alternating Least Squares (ALS), 
+the algorithm that finds two low-rank f matrices U for users and V for movies
+such that their product UV^T only approximates the votes actually observed in the training matrix.
 """
 import numpy as np
 from metrics import rmse, predict_ratings
 import time
 
-# Funzione 1: Inizializzazione (inizialize_factors)
-# Input: m, n, f e seed
-# Cosa deve fare: generare le matrici U (mxf) e V (nxf) con numeri casuali piccoli 
-# (es. distribuzione normale con media $0$ e deviazione standard $0.01$). Mai inizializzare a zero.
 def initialize_factors(n_users, n_items, rank, seed=42):
+
+    """
+    Random starting point
+    Create the two latent factor matrices $U$ (of size n_users x rank) 
+    and $V$ (of size n_items x rank) before starting the iterations.
+    """
+
     rng = np.random.default_rng(seed)
     U = 0.1 * rng.standard_normal((n_users, rank))
     V = 0.1 * rng.standard_normal((n_items, rank))
@@ -32,34 +36,63 @@ def initialize_factors(n_users, n_items, rank, seed=42):
     # (scipy.linalg.solve o np.linalg.solve), senza calcolare l'inversa.
 
 def update_user_factors(R_train_csr, V, reg):
-    m = R_train_csr.shape[0]
-    rank = V.shape[1]
+
+    """
+    Updating Users While Keeping Movies Fixed
+    The ALS objective function simultaneously contains two unknowns 
+    multiplied together (u_u^T v_i), making the global problem nonconvex. 
+    However, if we freeze V (the movies), finding the optimal vector u_u 
+    for each user becomes a linear and independent least squares problem for each user
+    """
+
+    m = R_train_csr.shape[0]    # total number of users (matrix rows).
+    rank = V.shape[1]           # number of latent factors f (columns of V).
 
     U = np.zeros((m, rank), dtype=np.float64)
-    reg_eye = reg * np.eye(rank)
+
+    # constructs the diagonal matrix representing the L2 (Tikhonov) regularization
+    # to avoid overfitting on the few observed votes.
+    reg_eye = reg * np.eye(rank)    
 
     for u in range(m):
         start, end = R_train_csr.indptr[u], R_train_csr.indptr[u+1]
-        if start == end: 
+        if start == end:    
+            # User u has not cast any votes in the training set: 
+            # his latent vector is set to zero.
             U[u] = 0
         else:
+            # extracts the indexes of only the films actually voted by the user u.
             items = R_train_csr.indices[start:end]
+
+            # extracts the corresponding votes given by user u.
             ratings = R_train_csr.data[start:end]
+
+            # select from the matrix V only the rows relating 
+            # to the films voted by the user u
             V_u = V[items]
-            A = V_u.T @ V_u + reg_eye
-            b = V_u.T @ ratings
+
+            # Calculates the symmetric square matrix of size fxf (very small, e.g., 5x5 or 10x10). 
+            # Thanks to reg_eye (lambda > 0), A is always positive definite 
+            # and therefore certainly invertible.
+            A = V_u.T @ V_u + reg_eye   
+            b = V_u.T @ ratings     # calculate the vector of known terms b
+
+            # solves the linear system via direct LU/Cholesky factorization 
+            # (faster and numerically stable than explicitly calculating the inverse) 
+            # and saves the solution in row u of U
             U[u] = np.linalg.solve(A, b)
 
     return U
 
 
-# Funzione 3: Aggiornamento dei film (update_items)
-    # Input: R_csc, U, V e lambda
-    # Cosa deve fare: esattamente la stessa logica simmetrica di update_users, 
-    # ma scorrendo i in {0,..., n-1\} sugli array interni di R_csc (indptr, indices, data) 
-    # per aggiornare ogni vettore q_i usando U_{K(i)}$
-
 def update_item_factors(R_train_csc, U, reg):
+    """
+    It does exactly the same symmetric operation as update_user_factors, 
+    but this time it blocks $U$ and updates every movie i (from 0 to n - 1).
+    We use R_train_csc because in the CSC (Compressed Sparse Column) format, the indptr, indices, 
+    and data arrays are indexed by column (i.e., by movie). 
+    This way, we instantly extract all the users who voted for movie i.
+    """
     n = R_train_csc.shape[1]
     rank = U.shape[1]
     
@@ -80,26 +113,38 @@ def update_item_factors(R_train_csc, U, reg):
     
     return V
 
-# Funzione 4: Calcolo dell funzione obiettivo (compute_objective)
-
-# Input: R_csr, U, V e lambda
-# Cosa deve fare: calcolare la somma degli errori quadratici sulle sole voci osservate più il termine di regolarizzazione 
-# di Tikhonov. Ti serve per verificare che la loss scenda in modo monotono a ogni iterazione.
-
 def compute_objective(train_data, U, V, reg):
+    """
+    Calculate the exact value of the cost function that the ALS is minimizing (J(U,V))
+    """
     train_u, train_i, train_r = train_data
+
+    # calculates predicted votes only on the pairs observed in the training set.
     preds = predict_ratings(U, V, train_u, train_i)
+
+    # sums the squared prediction errors on the training set.
     sq_err = np.sum((train_r - preds) ** 2)
+
+    # compute the regularization penalty 
+    # (sum of the squares of all elements of U and V)
     reg_term = reg * (np.sum(U ** 2) + np.sum(V ** 2))
+
+    """
+    At each iteration, both the $U$ and $V$ updates find the global minimum 
+    of their respective quadratic subproblems; therefore, compute_objective 
+    must decrease monotonically at each iteration.
+    Checking this is mathematical proof that the implementation is bug-free.
+    """
 
     return float(sq_err + reg_term)
 
-# Funzione 6: Predizione (predict_ratings)
-# Input: U, V, gli array di indici (u_idx, i_idx) e la media globale mu di ripiego
-# Cosa deve fare: calcolare il prodotto scalare riga per riga tra U[u_idx] e V[{i_idx]. 
-# Se per qualche coppia il vettore p_u o q_i è nullo (cold-start), sostituire la predizione con mu.
 
 def train_als(R_train_csr, R_train_csc, train_data, val_data, rank=10, reg=0.1, n_iters=15, seed=42):
+    """
+    It unpacks the training and validation data, reads the dimensions (m, n), 
+    initializes U and V and creates the history dictionary to record 
+    the training progress lap by lap.
+    """
     train_u, train_i, train_r = train_data
     val_u, val_i, val_r = val_data
     m, n = R_train_csr.shape
@@ -128,10 +173,34 @@ def train_als(R_train_csr, R_train_csc, train_data, val_data, rank=10, reg=0.1, 
         history["val_rmse"].append(val_rmse)
         history["iter_time"].append(elapsed)
 
+        """
+        At the end of each iteration, it calculates and saves:
+        • obj: the objective function J(U, V) (to verify that it always decreases).
+        • train_rmse: the error on the training data.
+        • val_rmse: the error on the validation data (to check whether the model generalizes or is overfitting).
+        • elapsed: the duration of the iteration in seconds.
+        • Finally, it returns the learned matrices U, V, and the history.
+        """
+
     return U, V, history
 
 
 def tune_als(R_train_csr, R_train_csc, train_data, val_data, ranks, regs, n_iters=15, seed=42):
+    """
+    Finding the best hyperparameters (rank and reg)
+    This function performs the Grid Search: 
+    it tries all possible combinations of rank values (e.g., [5, 10, 20, 40]) 
+    and regularization values (e.g., [0.05, 0.1, 0.2, 0.5, 1.0]), 
+    using only the validation set (never the test set, to avoid evaluation leakage).
+
+    • For each (rank, reg) pair:
+        1. Train a full ALS model by calling train_als.
+        2. Read the final RMSE for validation (history["val_rmse"][-1]), training (history["train_rmse"][-1]), and the total time taken.
+        3. Save everything in the results list (which we'll use in the notebook to draw the heatmap and analyze the times).
+        4. If this model has the lowest val_rmse seen so far, update best_rank and best_reg.
+    • Finally, return the winning combination (best_rank, best_reg) and the entire results table.
+    """
+
     best_val_rmse = np.inf
     best_rank = None
     best_reg = None
