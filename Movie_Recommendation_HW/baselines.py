@@ -27,7 +27,7 @@ def predict_mean_baselines(R_csr, eval_users, eval_items, mode="global"):
     
     elif mode == "user":
         # Adds the votes along the rows (axis=1), obtaining the total sum of the votes cast by each user. 
-        # .ravel() flattens the result into a 1D vector n_users long.
+        # .ravel() flattens the result into a 1D vecrowstor n_users long.
         user_sums = np.asarray(R_csr.sum(axis=1)).ravel()
 
         # count how many non-zero elements there are on each row, 
@@ -63,7 +63,7 @@ def predict_mean_baselines(R_csr, eval_users, eval_items, mode="global"):
         return item_means[eval_items] 
     
     else:
-        raise ValueError(f"Modalità '{mode}' non riconosciuta. Usa 'global', 'user' o 'item'.")
+        raise ValueError(f"Mode '{mode}' not recognized. Use 'global', 'user' or 'item'.")
     
 
 def predict_zero_filled_svd(R_csr, eval_users, eval_items, rank=10):
@@ -81,7 +81,7 @@ def predict_zero_filled_svd(R_csr, eval_users, eval_items, rank=10):
     U, s, Vt = svds(R_csr.astype(np.float64), k=rank)
     # Multiply each column of U by the corresponding singular value in s 
     # (embedding the diagonal matrix Sigma inside U).
-    U_scaled = U * s   # forma: (n_users, rank)
+    U_scaled = U * s   # shape: (n_users, rank)
     preds = np.sum(U_scaled[eval_users] * Vt.T[eval_items], axis=1)
 
     """
@@ -99,3 +99,34 @@ def predict_zero_filled_svd(R_csr, eval_users, eval_items, rank=10):
     """
 
     return preds
+
+def popularity_top_n(R_csr, N=10):
+    """Recommend the N most-rated train items each user has not seen."""
+
+    # counts how many ratings each movie has. In CSC format, 
+    # indptr[i] and indptr[i+1] mark where column i (movie i) starts and ends. 
+    # Their difference is the number of ratings for that movie.
+    item_counts = np.diff(R_csr.tocsc().indptr)           # ratings per movie in train
+
+    # sorts the movie indices from most rated to least rated. 
+    # The minus sign gives descending order. 
+    # stable keeps ties in a fixed order, so results are reproducible.
+    order = np.argsort(-item_counts, kind="stable")       # most popular first
+
+    # creates the output, one row of N movie ids per user. 
+    # It has the same shape as generate_top_n returns for ALS, 
+    # so evaluate_top_n works on both.
+    top_n = np.zeros((R_csr.shape[0], N), dtype=np.int64)
+
+    for u in range(R_csr.shape[0]):
+        # set of movies user u already rated in train. 
+        # It is read from the CSR row pointers, exactly as generate_top_n does.
+        seen = set(R_csr.indices[R_csr.indptr[u]:R_csr.indptr[u + 1]])
+        
+        # takes just enough of the popularity list. 
+        # Even if every seen movie is among the top ones, 
+        # N unseen movies are left after filtering.
+        # Drops the seen movies and keeps the first N. 
+        # Those are the N most popular movies the user hasn't rated yet.
+        top_n[u] = [i for i in order[:N + len(seen)] if i not in seen][:N]
+    return top_n

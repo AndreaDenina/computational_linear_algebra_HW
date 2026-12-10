@@ -38,7 +38,7 @@ def update_user_factors(R_train_csr, V, reg):
 
     # constructs the diagonal matrix representing the L2 (Tikhonov) regularization
     # to avoid overfitting on the few observed votes.
-    reg_eye = reg * np.eye(rank)    
+    #reg_eye = reg * np.eye(rank)    
 
     for u in range(m):
         start, end = R_train_csr.indptr[u], R_train_csr.indptr[u+1]
@@ -60,7 +60,7 @@ def update_user_factors(R_train_csr, V, reg):
             # Calculates the symmetric square matrix of size fxf (very small, e.g., 5x5 or 10x10). 
             # Thanks to reg_eye (lambda > 0), A is always positive definite 
             # and therefore certainly invertible.
-            A = V_u.T @ V_u + reg_eye   
+            A = V_u.T @ V_u + reg * len(items) * np.eye(rank)   # weighted-λ: λ·n_u·I  L2 regularization multiplied by the number of movies rated 
             b = V_u.T @ ratings     # calculate the vector of known terms b
 
             # solves the linear system via direct LU/Cholesky factorization 
@@ -93,7 +93,7 @@ def update_item_factors(R_train_csc, U, reg):
             users = R_train_csc.indices[start:end]
             ratings = R_train_csc.data[start:end]
             U_i = U[users]
-            A = U_i.T @ U_i + reg_eye
+            A = U_i.T @ U_i + reg * len(users) * np.eye(rank) #weighted-λ: λ·n_i·I
             b = U_i.T @ ratings
             V[i] = np.linalg.solve(A, b)
     
@@ -101,27 +101,37 @@ def update_item_factors(R_train_csc, U, reg):
 
 def compute_objective(train_data, U, V, reg):
     """
-    Calculate the exact value of the cost function that the ALS is minimizing (J(U,V))
+    Value of the weighted-lambda ALS cost function J(U, V) (Zhou et al., 2008):
+
+        J(U, V) = sum_{(u,i) in Omega} (r_ui - u_u^T v_i)^2
+                  + reg * ( sum_u n_u * ||u_u||^2  +  sum_i n_i * ||v_i||^2 )
+
+    where Omega is the set of observed training ratings, n_u is the number of
+    ratings of user u and n_i the number of ratings of movie i.
+    Each latent vector is penalised in proportion to how many ratings it is
+    fitted on, so users/movies with few ratings are not under-regularised.
+    This must be the exact function minimised by update_user_factors and
+    update_item_factors (which use reg * n_u * I and reg * n_i * I).
     """
     train_u, train_i, train_r = train_data
 
-    # calculates predicted votes only on the pairs observed in the training set.
+    # Data-fit term: squared errors on the observed training pairs only
+    # (missing entries of R are ignored, not treated as zeros).
     preds = predict_ratings(U, V, train_u, train_i)
-
-    # sums the squared prediction errors on the training set.
     sq_err = np.sum((train_r - preds) ** 2)
 
-    # compute the regularization penalty 
-    # (sum of the squares of all elements of U and V)
-    reg_term = reg * (np.sum(U ** 2) + np.sum(V ** 2))
+    # Regularisation term: squared norm of each latent vector, weighted by
+    # its number of training ratings (n_u for users, n_i for movies).
+    # Users/movies with no training ratings have weight 0 (their vectors are 0 anyway).
+    n_u = np.bincount(train_u, minlength=U.shape[0])   # ratings per user
+    n_i = np.bincount(train_i, minlength=V.shape[0])   # ratings per movie
+    reg_term = reg * (np.sum(n_u * np.sum(U**2, axis=1)) + np.sum(n_i * np.sum(V**2, axis=1)))
 
-    """
-    At each iteration, both the $U$ and $V$ updates find the global minimum 
-    of their respective quadratic subproblems; therefore, compute_objective 
-    must decrease monotonically at each iteration.
-    Checking this is mathematical proof that the implementation is bug-free.
-    """
-
+    # Each ALS half-step solves its quadratic subproblem exactly (global
+    # minimum over U with V fixed, then over V with U fixed), so J can never
+    # increase. A monotonically decreasing J is a strong sanity check of the
+    # implementation; it does not prove convergence to the global optimum,
+    # because J is non-convex in (U, V) jointly.
     return float(sq_err + reg_term)
 
 
@@ -218,4 +228,13 @@ def tune_als(R_train_csr, R_train_csc, train_data, val_data, ranks, regs, n_iter
     return best_rank, best_reg, results
 
 
-
+#Pata
+def compute_biases(train_data, n_users, n_items, reg_i=10.0, reg_u=10.0):
+    """Regularized global mean + item and user biases (Koren et al., 2009)."""
+    u, i, r = train_data
+    mu = r.mean()
+    # item bias: shrunk average deviation from mu
+    b_i = np.bincount(i, r - mu, n_items) / (reg_i + np.bincount(i, minlength=n_items))
+    # user bias: shrunk average deviation from mu + b_i
+    b_u = np.bincount(u, r - mu - b_i[i], n_users) / (reg_u + np.bincount(u, minlength=n_users))
+    return mu, b_u, b_i

@@ -112,7 +112,7 @@ def train_val_test_split(user_idx, item_idx, ratings, val_ratio=0.1, test_ratio=
     # (cold-start problem)
     val_mask = np.isin(user_idx[val_idx], train_users) & np.isin(item_idx[val_idx], train_items)
     train_idx = np.concatenate([train_idx, val_idx[~val_mask]])
-    val_idx = val_idx[val_mask] # rimuovo i cold start dal validation set, così non. ho duplicati
+    val_idx = val_idx[val_mask]
 
     # It performs exactly the same check and move on the test set as well.
     test_mask = np.isin(user_idx[test_idx], train_users) & np.isin(item_idx[test_idx], train_items)
@@ -129,7 +129,7 @@ def train_val_test_split(user_idx, item_idx, ratings, val_ratio=0.1, test_ratio=
 def build_sparse_matrices(train_data, n_users, n_items):
 
     train_u, train_i, train_r = train_data
-    R_csr = sp.csr_matrix((train_r, (train_u, train_i)))
+    R_csr = sp.csr_matrix((train_r, (train_u, train_i)), shape=(n_users, n_items)) #Pata: added shape attribute (safer)
     R_csc = R_csr.tocsc()
 
     return R_csr, R_csc
